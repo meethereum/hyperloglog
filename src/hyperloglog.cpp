@@ -40,13 +40,11 @@ auto HyperLogLog<KeyType>::AddElem(KeyType val) -> void {
   }
   const auto p = static_cast<std::uint8_t>(PositionOfLeftmostOne(bset));
 
-  std::lock_guard<std::mutex> guard(mutex_);
   regs_[ind] = std::max(regs_[ind], p);
 }
 
 template <typename KeyType>
 auto HyperLogLog<KeyType>::ComputeCardinality() -> void {
-  std::lock_guard<std::mutex> guard(mutex_);
   if (m_ == 0) {
     cardinality_ = 0;
     return;

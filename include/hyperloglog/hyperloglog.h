@@ -11,6 +11,8 @@
 /** @brief Capacity of the hash bit stream. */
 static constexpr int BITSET_CAPACITY = 64;
 
+
+
 namespace hyperloglog {
 
 template <typename KeyType>
@@ -20,7 +22,6 @@ class HyperLogLog {
   std::size_t m_;
   std::size_t cardinality_;
   std::vector<std::uint8_t> regs_;
-  mutable std::mutex mutex_;
 
  public:
   HyperLogLog() = delete;
