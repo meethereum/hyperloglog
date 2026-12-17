@@ -18,4 +18,14 @@ target_link_libraries(hyperloglog PUBLIC Threads::Threads)
 
 add_executable(hyperloglog_test test/hyperloglog_test.cpp)
 target_link_libraries(hyperloglog_test PRIVATE hyperloglog)
-add_test(NAME hyperloglog_test COMMAND hyperloglog_test)
+
+foreach(test_case IN ITEMS strings integers invalid-precision concurrent-insertions presto-scaffold)
+  add_test(NAME hyperloglog_${test_case} COMMAND hyperloglog_test ${test_case})
+endforeach()
+
+add_custom_target(check
+  COMMAND ${CMAKE_CTEST_COMMAND} --output-on-failure --parallel
+  WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
+  USES_TERMINAL
+)
+add_dependencies(check hyperloglog_test)

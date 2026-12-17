@@ -10,11 +10,25 @@ Requires CMake 3.16 or newer and a C++17 compiler.
 
 ```sh
 cmake -S . -B build
-cmake --build build
-ctest --test-dir build --output-on-failure
+cmake --build build --target check
 ```
 
-The test executable also runs directly as `build/hyperloglog_test`.
+The `check` target builds the test executable and runs all registered tests in parallel. To build without running tests, use `cmake --build build`.
+
+Run the full test suite directly with `build/hyperloglog_test`, or run one test case by name, for example:
+
+```sh
+build/hyperloglog_test concurrent-insertions
+```
+
+CTest test cases can also be selected by name or run in parallel:
+
+```sh
+ctest --test-dir build -R hyperloglog_concurrent-insertions --output-on-failure
+ctest --test-dir build --output-on-failure --parallel
+```
+
+The concurrent-insertions test compares parallel insertion of distinct keys with a sequential reference result.
 
 ## Research paper
 

@@ -72,33 +72,52 @@ namespace
     Check(hll.GetCardinality() == multiple_values_estimate, "adding duplicate integers should not change the estimate");
   }
 
-  auto TestInvalidPrecisionAndConcurrency() -> void
+  auto TestInvalidPrecision() -> void
   {
     hyperloglog::HyperLogLog<std::int64_t> invalid(-2);
     invalid.AddElem(42);
     invalid.ComputeCardinality();
     Check(invalid.GetCardinality() == 0, "negative precision should produce an empty HLL");
+  }
 
-    hyperloglog::HyperLogLog<std::string> concurrent(1);
+  auto MakeConcurrentTestValue(int thread_id, int value_id) -> std::string
+  {
+    return "thread-" + std::to_string(thread_id) + "-value-" + std::to_string(value_id);
+  }
+
+  auto TestConcurrentInsertions() -> void
+  {
+    constexpr int thread_count = 8;
+    constexpr int values_per_thread = 1000;
+    hyperloglog::HyperLogLog<std::string> concurrent(6);
     std::vector<std::thread> threads;
-    for (int i = 0; i < 8; ++i)
+    for (int thread_id = 0; thread_id < thread_count; ++thread_id)
     {
-      threads.emplace_back([&concurrent]()
+      threads.emplace_back([&concurrent, thread_id]()
                            {
-      for (int j = 0; j < 1000; ++j) {
-        concurrent.AddElem("shared value");
-      } });
+        for (int value_id = 0; value_id < values_per_thread; ++value_id)
+        {
+          concurrent.AddElem(MakeConcurrentTestValue(thread_id, value_id));
+        }
+      });
     }
     for (auto &thread : threads)
     {
       thread.join();
     }
     concurrent.ComputeCardinality();
-    hyperloglog::HyperLogLog<std::string> sequential(1);
-    sequential.AddElem("shared value");
+
+    hyperloglog::HyperLogLog<std::string> sequential(6);
+    for (int thread_id = 0; thread_id < thread_count; ++thread_id)
+    {
+      for (int value_id = 0; value_id < values_per_thread; ++value_id)
+      {
+        sequential.AddElem(MakeConcurrentTestValue(thread_id, value_id));
+      }
+    }
     sequential.ComputeCardinality();
     Check(concurrent.GetCardinality() == sequential.GetCardinality(),
-          "concurrent inserts should match a sequential insert of the same value");
+          "parallel inserts should match sequential inserts of the same values");
   }
 
   auto TestPrestoScaffoldBuilds() -> void
@@ -112,15 +131,47 @@ namespace
 
 } // namespace
 
-auto main() -> int
+auto main(int argc, char *argv[]) -> int
 {
+  struct TestCase
+  {
+    const char *name;
+    void (*run)();
+  };
+
+  const TestCase tests[] = {
+      {"strings", TestStringHyperLogLog},
+      {"integers", TestIntegerHyperLogLog},
+      {"invalid-precision", TestInvalidPrecision},
+      {"concurrent-insertions", TestConcurrentInsertions},
+      {"presto-scaffold", TestPrestoScaffoldBuilds},
+  };
+
+  if (argc > 2)
+  {
+    std::cerr << "Usage: hyperloglog_test [test-name]\n";
+    return 2;
+  }
+
   try
   {
-    TestStringHyperLogLog();
-    TestIntegerHyperLogLog();
-    TestInvalidPrecisionAndConcurrency();
-    TestPrestoScaffoldBuilds();
-    std::cout << "All standalone HyperLogLog tests passed.\n";
+    int passed = 0;
+    for (const auto &test : tests)
+    {
+      if (argc == 2 && std::string(argv[1]) != test.name)
+      {
+        continue;
+      }
+      test.run();
+      ++passed;
+      std::cout << "Passed: " << test.name << '\n';
+    }
+    if (passed == 0)
+    {
+      std::cerr << "Unknown test: " << argv[1] << '\n';
+      return 2;
+    }
+    std::cout << "All selected HyperLogLog tests passed.\n";
     return 0;
   }
   catch (const std::exception &error)
